@@ -33,6 +33,14 @@ A library management system: a REST backend for a small public library (catalog,
 
 The full spec is in **`docs/requirements.md`**: functional requirements (`FR-…`), business rules (`BR-…`), data model, API sketch and milestones. Refer to requirement IDs when discussing features. If something I ask contradicts the spec, point it out.
 
+## Project state and decisions
+
+I work on two PCs; the repo is the only thing that syncs between them.
+
+- At the start of a session, read `docs/status.md` (current state) and the ADRs in `docs/adr/` (architecture decisions).
+- When we make an architectural decision, suggest writing an ADR (copy `docs/adr/0000-template.md`). Never edit an accepted ADR; supersede it with a new one.
+- When I say I'm wrapping up, help me update `docs/status.md`.
+
 ## Tech stack
 
 - Java 25, Spring Boot 4.x, Gradle, packaged as jar
