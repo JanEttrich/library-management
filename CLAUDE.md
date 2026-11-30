@@ -35,7 +35,7 @@ The full spec is in **`REQUIREMENTS.md`**: functional requirements (`FR-…`), b
 
 ## Tech stack
 
-- Java 25, Spring Boot 4.x, Maven, packaged as jar
+- Java 25, Spring Boot 4.x, Gradle, packaged as jar
 - Spring Web MVC (not WebFlux)
 - Spring Data JPA + Hibernate, PostgreSQL, Flyway
 - Jakarta Bean Validation
@@ -47,20 +47,6 @@ The full spec is in **`REQUIREMENTS.md`**: functional requirements (`FR-…`), b
 - Docker Compose with `spring-boot-docker-compose`
 
 Don't suggest alternatives to this stack unless I ask, or unless something in it is genuinely wrong for the problem.
-
-## Commands
-
-```bash
-./mvnw spring-boot:run      # run the app (Docker Compose starts PostgreSQL + Mailpit)
-./mvnw test                 # unit + integration tests (Docker must be running for Testcontainers)
-./mvnw verify               # tests + JaCoCo coverage report (target/site/jacoco)
-```
-
-On Windows use `mvnw.cmd` instead of `./mvnw`.
-
-- Swagger UI: http://localhost:8080/swagger-ui.html
-- Mailpit: http://localhost:8025
-- Actuator health: http://localhost:8080/actuator/health
 
 ## Conventions I want to follow
 
