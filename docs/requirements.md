@@ -198,28 +198,28 @@ Check-out, return and renew are modeled as actions (`POST …/return`) instead o
 
 Use Java 25 (the current LTS) with Spring Boot 4.x: [4.1.0 shipped in June 2026](https://spring.io/blog/2026/06/10/spring-boot-4/), so take whatever 4.x version [start.spring.io](https://start.spring.io) offers by default. Everything below is mainstream in job postings, so the practice pays off directly.
 
-| Area | Technology | Why |
-| --- | --- | --- |
-| Language and runtime | Java 25 | Current LTS; records for DTOs, pattern matching, virtual threads |
-| Framework | Spring Boot 4.x | Latest major version, built on Spring Framework 7 |
-| Build tool | Maven (or Gradle with Kotlin DSL) | Maven is the most common in tutorials and at companies |
-| Web layer | Spring Web MVC | Classic, synchronous REST; easier to learn and debug than WebFlux |
-| Persistence | Spring Data JPA + Hibernate | Repositories, derived queries, `@Query`, paging, auditing |
-| Database | PostgreSQL (H2 only for quick experiments) | The real thing; behaves differently from H2 in subtle ways |
-| Migrations | Flyway | Versioned schema in plain SQL files |
-| Validation | Jakarta Bean Validation | `@NotBlank`, `@Email`, custom validators like `@ValidIsbn` |
-| Security | Spring Security + OAuth2 Resource Server (JWT) | Built-in JWT support, method security with `@PreAuthorize` |
-| Mapping | MapStruct | Entity ↔ DTO mapping without boilerplate, generated at compile time |
-| Boilerplate | Lombok (optional) | Use sparingly; records already cover DTOs |
-| Scheduling | `@Scheduled` (Spring) | Daily reminder job (FR-N1), expiring reservations (BR-9) |
-| Email | Spring Mail + Mailpit in Docker | Mailpit catches all emails locally with a web UI to view them |
-| HTTP client | Spring `RestClient` | Open Library lookup (FR-C5) |
-| API docs | springdoc-openapi | Swagger UI generated from your controllers |
-| Testing | JUnit 5, Mockito, AssertJ, MockMvc, Testcontainers | Unit, web-slice and full integration tests against real PostgreSQL |
-| Coverage | JaCoCo | Check the 80% target on the service layer |
-| Monitoring | Spring Boot Actuator | Health checks, metrics, info endpoint |
-| Local setup | Docker Compose + `spring-boot-docker-compose` | Boot starts PostgreSQL and Mailpit automatically when you run the app |
-| CI (optional) | GitHub Actions | Build and test on every push |
+| Area | Technology                                         | Why                                                                   |
+| --- |----------------------------------------------------|-----------------------------------------------------------------------|
+| Language and runtime | Java 25                                            | Current LTS; records for DTOs, pattern matching, virtual threads      |
+| Framework | Spring Boot 4.x                                    | Latest major version, built on Spring Framework 7                     |
+| Build tool | Gradle                                             | Personal preferencec                                                  |
+| Web layer | Spring Web MVC                                     | Classic, synchronous REST; easier to learn and debug than WebFlux     |
+| Persistence | Spring Data JPA + Hibernate                        | Repositories, derived queries, `@Query`, paging, auditing             |
+| Database | PostgreSQL (H2 only for quick experiments)         | The real thing; behaves differently from H2 in subtle ways            |
+| Migrations | Flyway                                             | Versioned schema in plain SQL files                                   |
+| Validation | Jakarta Bean Validation                            | `@NotBlank`, `@Email`, custom validators like `@ValidIsbn`            |
+| Security | Spring Security + OAuth2 Resource Server (JWT)     | Built-in JWT support, method security with `@PreAuthorize`            |
+| Mapping | MapStruct                                          | Entity ↔ DTO mapping without boilerplate, generated at compile time   |
+| Boilerplate | Lombok (optional)                                  | Use sparingly; records already cover DTOs                             |
+| Scheduling | `@Scheduled` (Spring)                              | Daily reminder job (FR-N1), expiring reservations (BR-9)              |
+| Email | Spring Mail + Mailpit in Docker                    | Mailpit catches all emails locally with a web UI to view them         |
+| HTTP client | Spring `RestClient`                                | Open Library lookup (FR-C5)                                           |
+| API docs | springdoc-openapi                                  | Swagger UI generated from your controllers                            |
+| Testing | JUnit 5, Mockito, AssertJ, MockMvc, Testcontainers | Unit, web-slice and full integration tests against real PostgreSQL    |
+| Coverage | JaCoCo                                             | Check the 80% target on the service layer                             |
+| Monitoring | Spring Boot Actuator                               | Health checks, metrics, info endpoint                                 |
+| Local setup | Docker Compose + `spring-boot-docker-compose`      | Boot starts PostgreSQL and Mailpit automatically when you run the app |
+| CI (optional) | GitHub Actions                                     | Build and test on every push                                          |
 
 **Dependencies to tick on start.spring.io:** Spring Web, Spring Data JPA, PostgreSQL Driver, Flyway Migration, Validation, Spring Security, OAuth2 Resource Server, Java Mail Sender, Spring Boot Actuator, Docker Compose Support, Testcontainers. Add MapStruct and springdoc-openapi to the `pom.xml` by hand.
 

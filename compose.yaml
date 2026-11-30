@@ -3,7 +3,7 @@ services:
     image: 'postgres:18'
     environment:
       - 'POSTGRES_DB=library'
-      - 'POSTGRES_PASSWORD=user'
-      - 'POSTGRES_USER=user'
+      - 'POSTGRES_PASSWORD=user1'
+      - 'POSTGRES_USER=user1'
     ports:
       - '5432:5432'
