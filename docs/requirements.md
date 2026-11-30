@@ -70,7 +70,7 @@ Each requirement has an ID so you can reference it in commits, tests and issues 
 
 ## Business rules
 
-These rules are where the real logic lives. Put each one in the service layer, make the values configurable in `application.yml` (`@ConfigurationProperties`), and give each one a unit test.
+These rules are where the real logic lives. Put each one in the service layer, make the values configurable in `application.properties` (`@ConfigurationProperties`), and give each one a unit test.
 
 | ID | Rule | Default value |
 | --- | --- | --- |
@@ -230,7 +230,7 @@ Use Java 25 (the current LTS) with Spring Boot 4.x: [4.1.0 shipped in June 2026]
 Build in this order. Each step leaves you with a working app and adds one new Spring concept.
 
 1. **Project setup.** Generate the project, add Docker Compose with PostgreSQL, first Flyway migration, a health check via Actuator.
-   - Learn: auto-configuration, profiles, `application.yml`.
+   - Learn: auto-configuration, profiles, `application.properties`.
 2. **Catalog CRUD** (FR-C1 to FR-C4). Book and Copy entities, repositories, services, controllers, DTOs, validation, global error handling.
    - Learn: layered architecture, JPA relationships, `@RestControllerAdvice`, paging.
 3. **Members and security** (FR-M1 to FR-M3). Registration, login, JWT, roles.

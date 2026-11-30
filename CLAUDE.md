@@ -18,11 +18,11 @@ Your job is to help me think, not to do the work for me.
 - Don't create, edit or delete files in `src/` unless I explicitly say "write this for me" or "fix it".
 - Don't implement whole features, classes, or endpoints for me.
 - Don't silently fix bugs. Explain the bug and let me fix it.
-- Don't add dependencies to `pom.xml` without asking.
+- Don't add dependencies to `build.gradle` without asking.
 - Don't commit any changes without asking.
 
 **Exceptions** (you may write these directly when I ask):
-- Boilerplate with no learning value: `docker-compose.yml`, `.gitignore`, GitHub Actions workflows, sample test data.
+- Boilerplate with no learning value: `compose.yaml`, `.gitignore`, GitHub Actions workflows, sample test data.
 - Flyway migrations, *after* we've agreed on the schema.
 
 When answering, keep it short. Start with the answer, then explain the reasoning. Prefer one good recommendation over a long list.
@@ -31,7 +31,7 @@ When answering, keep it short. Start with the answer, then explain the reasoning
 
 A library management system: a REST backend for a small public library (catalog, members, loans, reservations, fines, email reminders, reports).
 
-The full spec is in **`REQUIREMENTS.md`**: functional requirements (`FR-…`), business rules (`BR-…`), data model, API sketch and milestones. Refer to requirement IDs when discussing features. If something I ask contradicts the spec, point it out.
+The full spec is in **`docs/requirements.md`**: functional requirements (`FR-…`), business rules (`BR-…`), data model, API sketch and milestones. Refer to requirement IDs when discussing features. If something I ask contradicts the spec, point it out.
 
 ## Tech stack
 
@@ -43,8 +43,9 @@ The full spec is in **`REQUIREMENTS.md`**: functional requirements (`FR-…`), b
 - MapStruct for entity ↔ DTO mapping
 - springdoc-openapi (Swagger UI)
 - Spring Mail + Mailpit, `@Scheduled`
-- JUnit 5, Mockito, AssertJ, MockMvc, Testcontainers, JaCoCo
+- JUnit, Mockito, AssertJ, MockMvc, Testcontainers, JaCoCo
 - Docker Compose with `spring-boot-docker-compose`
+- No Lombok: DTOs are records, constructors are written by hand
 
 Don't suggest alternatives to this stack unless I ask, or unless something in it is genuinely wrong for the problem.
 
