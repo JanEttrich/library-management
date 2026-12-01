@@ -53,7 +53,6 @@ I work on two PCs; the repo is the only thing that syncs between them.
 - Spring Mail + Mailpit, `@Scheduled`
 - JUnit, Mockito, AssertJ, MockMvc, Testcontainers, JaCoCo
 - Docker Compose with `spring-boot-docker-compose`
-- No Lombok: DTOs are records, constructors are written by hand
 
 Don't suggest alternatives to this stack unless I ask, or unless something in it is genuinely wrong for the problem.
 
