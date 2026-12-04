@@ -1,8 +1,14 @@
-package io.github.janettrich.librarymanagement.book;
+package io.github.janettrich.librarymanagement.copy;
 
+import io.github.janettrich.librarymanagement.book.Book;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
+@AllArgsConstructor
+@NoArgsConstructor
 public class Copy {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -15,7 +21,8 @@ public class Copy {
     private String barcode;
 
     @Enumerated(EnumType.STRING)
+    @Setter
     private CopyStatus status;
 
-    private long version;
+    private Long version;
 }

@@ -1,9 +1,9 @@
 package io.github.janettrich.librarymanagement.book;
 
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -28,19 +28,19 @@ public class BookController {
     }
 
     @GetMapping("/{id}")
-    @Transactional
-    public BookDTO retrieveBook(@PathVariable long id) {
+    public BookResponse retrieveBook(@PathVariable long id) {
         return bookService.retrieveBook(id);
     }
 
     @PostMapping
-    public ResponseEntity<Void> createBook(@RequestBody BookDTO bookDTO) {
-        return ResponseEntity.ok().build();
+    @ResponseStatus(HttpStatus.CREATED)
+    public BookResponse createBook(@RequestBody @Valid BookRequest bookRequest) {
+        return bookService.createBook(bookRequest);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Void> updateBook(@PathVariable long id, @RequestBody BookDTO bookDTO) {
-        return ResponseEntity.ok().build();
+    public BookResponse updateBook(@PathVariable long id, @RequestBody @Valid BookRequest bookRequest) {
+        return bookService.updateBook(id, bookRequest);
     }
 
     @DeleteMapping("/{id}")
@@ -49,10 +49,9 @@ public class BookController {
         bookService.deleteBook(id);
     }
 
-    @PostMapping("/{id}/copies")
-    public ResponseEntity<Void> addCopy(@PathVariable long id) {
-        return ResponseEntity.ok().build();
+    @PostMapping("/{bookId}/copies")
+    @ResponseStatus(HttpStatus.OK)
+    public BookResponse addCopy(@PathVariable long bookId) {
+        return bookService.addCopy(bookId);
     }
-
-
 }

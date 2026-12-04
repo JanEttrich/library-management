@@ -1,4 +1,4 @@
-package io.github.janettrich.librarymanagement.book;
+package io.github.janettrich.librarymanagement.copy;
 
 public enum CopyStatus {
     AVAILABLE,
