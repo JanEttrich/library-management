@@ -13,6 +13,11 @@ public class CopyController {
         this.copyService = copyService;
     }
 
+    @GetMapping("/{copyId}")
+    public CopyResponse retrieveCopy(@PathVariable long copyId) {
+        return copyService.retrieveCopy(copyId);
+    }
+
     @PatchMapping("/{copyId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeCopyStatus(@PathVariable Long copyId, @RequestBody @Valid CopyStatusRequest copyRequest) {

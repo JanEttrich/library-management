@@ -4,14 +4,20 @@ import io.github.janettrich.librarymanagement.author.Author;
 import io.github.janettrich.librarymanagement.author.AuthorRepository;
 import io.github.janettrich.librarymanagement.author.AuthorRequest;
 import io.github.janettrich.librarymanagement.copy.Copy;
+import io.github.janettrich.librarymanagement.copy.CopyCount;
 import io.github.janettrich.librarymanagement.copy.CopyRepository;
 import io.github.janettrich.librarymanagement.copy.CopyStatus;
 import io.github.janettrich.librarymanagement.exception.ConflictException;
 import io.github.janettrich.librarymanagement.exception.ObjectNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class BookService {
@@ -23,6 +29,18 @@ public class BookService {
         this.bookRepository = bookRepository;
         this.copyRepository = copyRepository;
         this.authorRepository = authorRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BookResponse> retrieveBooks(String query, String genre, Pageable pageable) {
+        Page<Book> page = bookRepository.findAll(pageable);
+        List<Long> bookIds = page.map(Book::getId).toList();
+
+        // Retrieve copy count for each book
+        List<CopyCount> copyCount = copyRepository.countByBookIds(bookIds, CopyStatus.AVAILABLE);
+        Map<Long, Long> copyCountMap = copyCount.stream().collect(Collectors.toMap(CopyCount::bookId, CopyCount::count));
+
+        return page.map(book -> BookResponse.fromBook(book, Math.toIntExact(copyCountMap.getOrDefault(book.getId(), 0L))));
     }
 
     @Transactional(readOnly = true)
