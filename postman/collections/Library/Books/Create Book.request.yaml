@@ -1,0 +1,30 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/books
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"isbn\": \"9780141439\",\r
+
+    \    \"title\": \"\",\r
+
+    \    \"description\": \"Wealthy, self-assured Emma Woodhouse meddles in her neighbors' love lives in a small English village, only to misjudge everyone's feelings, including her own.\",\r
+
+    \    \"publisher\": \"Penguin Classics\",\r
+
+    \    \"publishedYear\": 1815,\r
+
+    \    \"genre\": \"Romance\",\r
+
+    \    \"authors\": [\r
+
+    \r
+
+    \    ]\r
+
+    \r
+
+    }"
+settings: {}
+order: 3000

@@ -1,0 +1,26 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/books?query=and&genre=Romance&size=1
+method: GET
+queryParams:
+  - key: query
+    value: and
+    disabled: false
+    description: ""
+  - key: genre
+    value: Romance
+    disabled: false
+    description: ""
+  - key: page
+    value: null
+    disabled: true
+    description: ""
+  - key: size
+    value: "1"
+    disabled: false
+    description: ""
+  - key: sort
+    value: null
+    disabled: true
+    description: ""
+settings: {}
+order: 2000

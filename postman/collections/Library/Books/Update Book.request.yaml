@@ -1,0 +1,44 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/books/9
+method: PUT
+body:
+  type: json
+  content: "{\r
+
+    \    \"isbn\": \"9780141439587\",\r
+
+    \    \"title\": \"Emma2\",\r
+
+    \    \"description\": \"Wealthy, self-assured Emma Woodhouse meddles in her neighbors' love lives in a small English village, only to misjudge everyone's feelings, including her own.\",\r
+
+    \    \"publisher\": \"Penguin Classics\",\r
+
+    \    \"publishedYear\": 181522,\r
+
+    \    \"genre\": \"Romance\",\r
+
+    \    \"authors\": [\r
+
+    \        {\r
+
+    \            \"name\": \"Jane Austen\",\r
+
+    \            \"birthDate\": \"1775-12-16\"\r
+
+    \        },\r
+
+    \        {\r
+
+    \            \"name\": \"Dummy\",\r
+
+    \            \"birthDate\": \"1999-09-09\"\r
+
+    \        }\r
+
+    \    ]\r
+
+    \r
+
+    }"
+settings: {}
+order: 4000
