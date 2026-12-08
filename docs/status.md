@@ -2,11 +2,12 @@
 
 Overwrite this file before switching PCs. Keep it short.
 
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-08
 
 ## Current milestone
 
-2. Catalog CRUD (FR-C1 to FR-C4). Milestone 1 (project setup) is done.
+2. Catalog CRUD (FR-C1 to FR-C4). All features are done; only the web and integration tests are missing.
+Milestone 1 (project setup) is done.
 
 ## Done
 
@@ -23,69 +24,96 @@ Overwrite this file before switching PCs. Keep it short.
 - ADR [0001](adr/0001-identity-columns-for-primary-keys.md): identity columns for primary keys
 - ADR [0002](adr/0002-varchar-with-check-constraint-for-enums.md): `VARCHAR` + `CHECK` for enum columns
 
-**Milestone 2 so far (search is a skeleton)**
+**Milestone 2**
 
 - Packages: `book`, `author`, `copy` (split out of `book`), `common` (exception handler), `exception` (custom
   exceptions), `config`
 - Entities: `Book` → `Author` unidirectional `@ManyToMany` (`Set`, `book_authors`, no cascade); `Copy` → `Book`
   unidirectional `@ManyToOne`, no `Book.copies` (FR-C4 counts via a query)
+- Entity constructors: `Book`, `Copy` and `Author` have business constructors without `id`/`version`; the no-args
+  constructor is `protected` (JPA only)
 - `V2__add_author_birth.sql`: `author.birth_date` + `uq_author_name_birth_date`. Authors are identified by
   name + birth date and reused or created when a book is saved
 - Dev sample data: repeatable migration `db/dev-data/R__sample_catalog.sql`, only loaded in the `dev` profile
   (`spring.flyway.locations`)
-- DTOs are records: `BookRequest`/`BookResponse`, `AuthorRequest`/`AuthorResponse`, `CopyStatusRequest`
-  (`BookDTO` deleted). Mapping by hand via static factories, no MapStruct yet
+- DTOs are records: `BookRequest`/`BookResponse`, `AuthorRequest`/`AuthorResponse`, `CopyStatusRequest`,
+  `CopyResponse`. Mapping by hand via static factories, no MapStruct yet
 - Endpoints:
     - `GET /api/v1/books/{id}`: book incl. authors (`@EntityGraph`) and available copy count (FR-C4)
     - `POST /api/v1/books` (201), `PUT /api/v1/books/{id}`: both `@Valid`; ISBN uniqueness → 409
     - `DELETE /api/v1/books/{id}` (204): BR-11 check (copy `ON_LOAN` → 409), then deletes copies, then the book.
-      Done in the service, no `ON DELETE CASCADE` (decides the old FK open question)
+      Done in the service, no `ON DELETE CASCADE`
     - `POST /api/v1/books/{bookId}/copies`: creates a copy (UUID barcode, `AVAILABLE`)
-    - `PATCH /api/v1/copies/{copyId}` (204): body `{"status": "..."}`
     - `GET /api/v1/copies/{copyId}`: `CopyResponse` (id, book title, ISBN, barcode, status, version)
-    - `GET /api/v1/books` (FR-C3, skeleton): `query`/`genre` optional, `@PageableDefault(size = 20, sort = "title")`,
-      returns `PagedModel<BookResponse>`. Available counts for the whole page in one grouped query
-      (`CopyRepository.countByBookIds` → `CopyCount` record)
+    - `PATCH /api/v1/copies/{copyId}` (204): body `{"status": "..."}`
+    - `GET /api/v1/books` (FR-C3): `query` (title, ISBN or author name; case-insensitive substring) and `genre`
+      (case-insensitive exact match), both optional, combined with AND. `@PageableDefault(size = 20, sort = "title")`,
+      returns `PagedModel<BookResponse>`
+- Search implementation: JPQL in `BookRepository.findBooksByQueryAndGenre` (`:x IS NULL OR ...` for optional
+  filters, author match via `EXISTS` subquery). `BookService` normalizes input (blank → `null`, lowercase, `%...%`)
+- No N+1 in search: 3–4 queries per page regardless of size (page, count if needed, authors via
+  `findAllWithAuthorsByIdIn` filling the persistence context, grouped copy count via `countByBookIds`). A fetch join
+  on the paged query is not an option (Hibernate pages in memory, HHH90003004)
+- `Copy` optimistic locking: `@Version` (`jakarta.persistence`); `ObjectOptimisticLockingFailureException` → 409 with
+  a fixed message
 - Transactions on service methods (Spring's `@Transactional`, `readOnly` for reads)
 - Errors: one `common/LibraryExceptionHandler` (`extends ResponseEntityExceptionHandler`), everything returns
-  `ProblemDetail`. `ObjectNotFoundException` → 404, `ConflictException` → 409, validation → 400 with an `errors`
-  property (`field → [messages]`)
+  `ProblemDetail`. `ObjectNotFoundException` → 404, `ConflictException` → 409, optimistic lock → 409, validation → 400
+  with an `errors` property (`field → [messages]`)
 - `config/ApplicationNotSecurity`: disables security completely in the `dev` profile (temporary, until milestone 3)
+- Postman: `Library` collection committed (`postman/`, `.postman/resources.yaml`, Postman "Local View"). Git is the
+  source of truth; the cloud sync is a by-product. Never commit secrets in environments/globals
+- Tests:
+    - `BookServiceTest` (Mockito): BR-11 (copy on loan → `ConflictException`, nothing deleted), unknown book → 404,
+      happy path (copies deleted before the book, `InOrder`)
+    - `BookRepositoryTest` (`@DataJpaTest` + Testcontainers, 12 tests): all filter combinations, case-insensitivity,
+      author/co-author/ISBN match, AND of query and genre, book without authors, no match, paging. `setUp()` ends with
+      `flush()` + `clear()` so tests read real rows
+    - `TestcontainersConfiguration` is `public` (needed by tests in other packages)
+
+**Decisions (no ADR needed)**
+
+- `Copy.book` stays `EAGER` for now (see open points)
+- Tests use JUnit assertions, not AssertJ. CLAUDE.md still lists AssertJ; update it or switch later
+- Test data is created per test in `@BeforeEach` (rolled back by the test transaction), not in `@BeforeAll`
 
 ## In progress
 
-- FR-C3 search: `retrieveBooks` ignores `query` and `genre` (plain `findAll(pageable)`)
-- Tests (only the generated context test exists so far)
+- Tests for milestone 2: web layer and integration tests are missing
 
 ## Next step
 
-1. **Search (FR-C3), finish it:**
-    - Actually filter by `query` and `genre`; check the spec for which fields `query` matches
-    - Authors N+1: `BookResponse.fromBook` calls `book.getAuthors()` per book → one extra query per book. Options:
-      `@BatchSize`/`default_batch_fetch_size`, or a second query for the page's IDs (`@EntityGraph` + paging over a
-      collection makes Hibernate page in memory, avoid)
-    - Unknown `sort` properties (e.g. `?sort=foo`) probably give 500; map to 400 or whitelist
-2. **Tests:**
-    - Unit test for BR-11 (copy on loan → `ConflictException`, nothing deleted)
-    - MockMvc test for the validation response (400, `$.errors.title`, ...)
-    - Testcontainers integration test: create book → add copy → delete
-3. **`Copy` entity fixes** (BR-12 groundwork):
-    - `Copy.version` needs `@Version`, otherwise no optimistic locking
-    - With `@Version`, `addCopy` must pass `null` instead of `0L` as version: Spring Data's `save()` uses the version
-      to decide `persist` vs. `merge`
-    - `Copy.book`: `fetch = FetchType.LAZY, optional = false`
+1. **Web tests** (`@WebMvcTest` + MockMvc, service mocked): validation 400 with `$.errors.title`, 404/409 as
+   `ProblemDetail`, 201/204 status codes. Security is active in tests (no `dev` profile) → use `@WithMockUser`
+2. **Integration test** (`@SpringBootTest` + Testcontainers): create book → add copy → delete
+3. **More unit/repository tests:**
+    - `BookServiceTest`: `retrieveBooks` normalization (blank → `null`, lowercase, `%...%`), duplicate ISBN → 409
+    - `CopyRepositoryTest`: `countByBookIds` (only `AVAILABLE`, book without copies, empty ID list)
+4. Optional now, required in milestone 4: BR-12 test (two transactions via `TransactionTemplate`, test transaction
+   switched off with `@Transactional(propagation = NOT_SUPPORTED)`, manual cleanup)
 
 ## Open points from review
 
-- **Copies can't be found by clients:** `POST /books/{id}/copies` returns 200 + the book. Better 201 + a
-  `CopyResponse` (exists now). `GET /copies/{id}` exists, but no endpoint lists a book's copies yet (FR-C2)
-- `CopyService.retrieveCopy` relies on `copy.book` being eager (default for `@ManyToOne`); once it's `LAZY`, the
-  mapping needs a fetch join / `@EntityGraph`
+- **Search edge cases:**
+    - Empty page: return early instead of running the author and count queries with an empty ID list
+    - `toLowerCase()` without `Locale.ROOT`
+    - Unknown `sort` properties (e.g. `?sort=foo`) probably give 500; map to 400 or whitelist
+    - `%` and `_` in user input act as wildcards (no `ESCAPE`); low priority
+    - Optional: `hibernate.query.fail_on_pagination_over_collection_fetch=true` as a safety net
+- **`Book` constructor** stores the passed `Set` directly (`Set.of(...)` → `addAuthor` throws); copy into a `HashSet`
+- **`Copy.book` is `EAGER`:** fine for single copies, but causes N+1 in any list of copies/loans. Switch to
+  `LAZY, optional = false` before milestone 4; then `retrieveCopy` needs `@EntityGraph(attributePaths = "book")`
+- **`updateBook`** builds a new `Book` and saves it with `setId`; load the managed entity and change it instead.
+  Required before adding `@Version` to `Book`
+- **Versioning for all mutable entities:** `@Version` on `Book` (needs migration V3) and later entities; optionally
+  `ETag`/`If-Match` against lost updates between requests. Write an ADR
+- **Copies can't be found by clients:** `POST /books/{id}/copies` returns 200 + the book. Better 201 + `CopyResponse`
+  (then `findById`/`getReferenceById` instead of `findBookWithAuthorsById`). No endpoint lists a book's copies yet
+  (FR-C2)
 - **PATCH allows any status:** should librarians be able to set `ON_LOAN`/`RESERVED` by hand? Probably only
   `AVAILABLE`/`LOST`/`DAMAGED`; the rest belongs to the loan/reservation flows
 - **Available copy count** for a single book still loads all copies (`findCopiesByBookIdAndStatus(...).size()`,
   3× in `BookService`); use a `countBy…` query like search does
-- **`updateBook`** builds a new `Book` and merges it; load the managed entity and change it instead
 - **ISBN race:** two concurrent creates pass `existsBookByIsbn`, the unique constraint fails →
   `DataIntegrityViolationException` → 500. Map it to 409
 - `createBook` has no `Location` header
@@ -95,10 +123,10 @@ Overwrite this file before switching PCs. Keep it short.
 - ADR for the package split (`author`, `copy` out of `book`) and for re-adding Lombok
 - **Soft delete vs. hard delete:** once `loan.copy_id → copy` exists, deleting copies breaks loan history. ADR at
   milestone 4
+- **Optimistic vs. pessimistic locking for BR-12:** leaning optimistic (spec asks for `@Version`, conflicts rare).
+  ADR at milestone 4
 - **Catalog endpoints vs. security:** FR-C3 says guests can search; outside `dev` everything except health returns 403
 - Add MapStruct and springdoc to `build.gradle` (ask first)
-- `postman/` and `.postman/` are untracked: commit the `Library` collection (so it syncs between PCs) or
-  `.gitignore` it. There's also an unrelated `Shop` collection in there
 
 ## Open questions
 
@@ -107,7 +135,7 @@ Overwrite this file before switching PCs. Keep it short.
 - **Constraint names**: `book.isbn` unique constraint is still unnamed (V1); name it in a later migration for easier
   error mapping
 - **Entity `equals`/`hashCode`**: needed once entities live in `Set`s across transactions. Avoid Lombok's
-  `@Data`/`@EqualsAndHashCode`/`@ToString` on entities (lazy relations)
+  `@Data`/`@EqualsAndHashCode`/`@ToString` on entities (lazy relations); never compare with `getClass()` (proxies)
 - **Encapsulation**: `Book.authors` exposed via getter (mutable); `CopyStatus` changes via setter or domain methods like
   `copy.checkOut()` (milestone 4)
 - The spec's `USER` table can't be named `user` (reserved word). Use `users` or `app_user`?
