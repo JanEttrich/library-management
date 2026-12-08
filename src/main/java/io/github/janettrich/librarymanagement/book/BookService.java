@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -31,10 +32,24 @@ public class BookService {
         this.authorRepository = authorRepository;
     }
 
+    /**
+     * Retrieves all books (paged) with the given genre where the isbn/author/title matches the given query.
+     *
+     * @param query    (Sub-)String to check for in the books ISBN, author or title
+     * @param genre    Genre to check for the book
+     * @param pageable Contains page information
+     * @return Page of filtered books
+     */
     @Transactional(readOnly = true)
     public Page<BookResponse> retrieveBooks(String query, String genre, Pageable pageable) {
-        Page<Book> page = bookRepository.findAll(pageable);
+        query = StringUtils.hasText(query) ? "%" + query.toLowerCase() + "%" : null;
+        genre = StringUtils.hasText(genre) ? genre.toLowerCase() : null;
+
+        Page<Book> page = bookRepository.findBooksByQueryAndGenre(query, genre, pageable);
         List<Long> bookIds = page.map(Book::getId).toList();
+
+        // Load all authors for the given books to avoid N+1-problem later when calling fromBook()
+        bookRepository.findAllWithAuthorsByIdIn(bookIds);
 
         // Retrieve copy count for each book
         List<CopyCount> copyCount = copyRepository.countByBookIds(bookIds, CopyStatus.AVAILABLE);

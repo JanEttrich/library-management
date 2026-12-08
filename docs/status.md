@@ -2,7 +2,7 @@
 
 Overwrite this file before switching PCs. Keep it short.
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-07
 
 ## Current milestone
 
@@ -23,7 +23,7 @@ Overwrite this file before switching PCs. Keep it short.
 - ADR [0001](adr/0001-identity-columns-for-primary-keys.md): identity columns for primary keys
 - ADR [0002](adr/0002-varchar-with-check-constraint-for-enums.md): `VARCHAR` + `CHECK` for enum columns
 
-**Milestone 2 so far (everything except search)**
+**Milestone 2 so far (search is a skeleton)**
 
 - Packages: `book`, `author`, `copy` (split out of `book`), `common` (exception handler), `exception` (custom
   exceptions), `config`
@@ -42,6 +42,10 @@ Overwrite this file before switching PCs. Keep it short.
       Done in the service, no `ON DELETE CASCADE` (decides the old FK open question)
     - `POST /api/v1/books/{bookId}/copies`: creates a copy (UUID barcode, `AVAILABLE`)
     - `PATCH /api/v1/copies/{copyId}` (204): body `{"status": "..."}`
+    - `GET /api/v1/copies/{copyId}`: `CopyResponse` (id, book title, ISBN, barcode, status, version)
+    - `GET /api/v1/books` (FR-C3, skeleton): `query`/`genre` optional, `@PageableDefault(size = 20, sort = "title")`,
+      returns `PagedModel<BookResponse>`. Available counts for the whole page in one grouped query
+      (`CopyRepository.countByBookIds` → `CopyCount` record)
 - Transactions on service methods (Spring's `@Transactional`, `readOnly` for reads)
 - Errors: one `common/LibraryExceptionHandler` (`extends ResponseEntityExceptionHandler`), everything returns
   `ProblemDetail`. `ObjectNotFoundException` → 404, `ConflictException` → 409, validation → 400 with an `errors`
@@ -50,13 +54,17 @@ Overwrite this file before switching PCs. Keep it short.
 
 ## In progress
 
-- FR-C3 search (`GET /api/v1/books` is still a stub returning `List<Book>`)
+- FR-C3 search: `retrieveBooks` ignores `query` and `genre` (plain `findAll(pageable)`)
 - Tests (only the generated context test exists so far)
 
 ## Next step
 
-1. **Search (FR-C3):** decide the API shape (`query`/`genre` currently required, `sort` is a `boolean`); use
-   `Pageable`; return DTOs; avoid N+1 for authors; decide `Page` serialization
+1. **Search (FR-C3), finish it:**
+    - Actually filter by `query` and `genre`; check the spec for which fields `query` matches
+    - Authors N+1: `BookResponse.fromBook` calls `book.getAuthors()` per book → one extra query per book. Options:
+      `@BatchSize`/`default_batch_fetch_size`, or a second query for the page's IDs (`@EntityGraph` + paging over a
+      collection makes Hibernate page in memory, avoid)
+    - Unknown `sort` properties (e.g. `?sort=foo`) probably give 500; map to 400 or whitelist
 2. **Tests:**
     - Unit test for BR-11 (copy on loan → `ConflictException`, nothing deleted)
     - MockMvc test for the validation response (400, `$.errors.title`, ...)
@@ -69,11 +77,14 @@ Overwrite this file before switching PCs. Keep it short.
 
 ## Open points from review
 
-- **Copies can't be found by clients:** `POST /books/{id}/copies` returns 200 + the book. Better 201 + a copy
-  response (id, barcode, status). There is no endpoint that lists a book's copies yet (FR-C2)
+- **Copies can't be found by clients:** `POST /books/{id}/copies` returns 200 + the book. Better 201 + a
+  `CopyResponse` (exists now). `GET /copies/{id}` exists, but no endpoint lists a book's copies yet (FR-C2)
+- `CopyService.retrieveCopy` relies on `copy.book` being eager (default for `@ManyToOne`); once it's `LAZY`, the
+  mapping needs a fetch join / `@EntityGraph`
 - **PATCH allows any status:** should librarians be able to set `ON_LOAN`/`RESERVED` by hand? Probably only
   `AVAILABLE`/`LOST`/`DAMAGED`; the rest belongs to the loan/reservation flows
-- **Available copy count** loads all copies (`findCopiesByBookIdAndStatus(...).size()`); use a `countBy…` query
+- **Available copy count** for a single book still loads all copies (`findCopiesByBookIdAndStatus(...).size()`,
+  3× in `BookService`); use a `countBy…` query like search does
 - **`updateBook`** builds a new `Book` and merges it; load the managed entity and change it instead
 - **ISBN race:** two concurrent creates pass `existsBookByIsbn`, the unique constraint fails →
   `DataIntegrityViolationException` → 500. Map it to 409
@@ -86,6 +97,8 @@ Overwrite this file before switching PCs. Keep it short.
   milestone 4
 - **Catalog endpoints vs. security:** FR-C3 says guests can search; outside `dev` everything except health returns 403
 - Add MapStruct and springdoc to `build.gradle` (ask first)
+- `postman/` and `.postman/` are untracked: commit the `Library` collection (so it syncs between PCs) or
+  `.gitignore` it. There's also an unrelated `Shop` collection in there
 
 ## Open questions
 
