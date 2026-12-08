@@ -134,7 +134,7 @@ public class BookService {
                 .orElseThrow(() -> new ObjectNotFoundException("Could not find a book with given id " + bookId));
 
         String barcode = UUID.randomUUID().toString();
-        Copy copy = new Copy(null, book, barcode, CopyStatus.AVAILABLE, 0L);
+        Copy copy = new Copy(book, barcode);
         copyRepository.save(copy);
 
         int copyCount = copyRepository.findCopiesByBookIdAndStatus(bookId, CopyStatus.AVAILABLE).size();
