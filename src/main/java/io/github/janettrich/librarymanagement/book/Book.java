@@ -2,7 +2,7 @@ package io.github.janettrich.librarymanagement.book;
 
 import io.github.janettrich.librarymanagement.author.Author;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -12,8 +12,7 @@ import java.util.Set;
 
 @Entity
 @Getter
-@NoArgsConstructor
-@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Book {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,6 +30,16 @@ public class Book {
             joinColumns = @JoinColumn(name = "book_id"),
             inverseJoinColumns = @JoinColumn(name = "author_id"))
     private Set<Author> authors = new HashSet<>();
+
+    public Book(String isbn, String title, String description, String publisher, Integer publishedYear, String genre, Set<Author> authors) {
+        this.isbn = isbn;
+        this.title = title;
+        this.description = description;
+        this.publisher = publisher;
+        this.publishedYear = publishedYear;
+        this.genre = genre;
+        this.authors = authors;
+    }
 
     public void addAuthor(Author author) {
         authors.add(author);

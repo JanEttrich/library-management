@@ -16,7 +16,6 @@ import java.time.LocalDate;
 @NoArgsConstructor
 public class Author {
     public Author(String name, LocalDate birthDate) {
-        this.id = null;
         this.name = name;
         this.birthDate = birthDate;
     }

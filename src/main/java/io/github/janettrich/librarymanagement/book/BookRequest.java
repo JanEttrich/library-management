@@ -23,6 +23,6 @@ public record BookRequest(@Pattern(regexp = "\\d{13}", message = "ISBN contain e
                           Set<@Valid @NotNull AuthorRequest> authors) {
 
     public Book toBook() {
-        return new Book(null, isbn, title, description, publisher, publishedYear, genre, new HashSet<>());
+        return new Book(isbn, title, description, publisher, publishedYear, genre, new HashSet<>());
     }
 }
