@@ -5,9 +5,9 @@ body:
   type: json
   content: "{\r
 
-    \    \"isbn\": \"9780141439\",\r
+    \    \"isbn\": \"9780141439587\",\r
 
-    \    \"title\": \"\",\r
+    \    \"title\": \"Emma\",\r
 
     \    \"description\": \"Wealthy, self-assured Emma Woodhouse meddles in her neighbors' love lives in a small English village, only to misjudge everyone's feelings, including her own.\",\r
 
@@ -19,7 +19,13 @@ body:
 
     \    \"authors\": [\r
 
-    \r
+    \        {\r
+
+    \            \"name\": \"Jane Austen\",\r
+
+    \            \"birthDate\": \"1775-12-16\"\r
+
+    \        }\r
 
     \    ]\r
 
@@ -27,4 +33,4 @@ body:
 
     }"
 settings: {}
-order: 3000
+order: 4000

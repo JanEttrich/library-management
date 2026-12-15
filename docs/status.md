@@ -83,8 +83,10 @@ Milestone 1 (project setup) is done.
 
 ## Next step
 
-1. **Web tests** (`@WebMvcTest` + MockMvc, service mocked): validation 400 with `$.errors.title`, 404/409 as
-   `ProblemDetail`, 201/204 status codes. Security is active in tests (no `dev` profile) → use `@WithMockUser`
+1. ~~**Web tests**~~ done: `BookControllerTest` (`@WebMvcTest` + MockMvc, service mocked) covers 404/409/400 as
+   `ProblemDetail`, 201 with body, 204 with `verify`. Security filters are switched off via
+   `@AutoConfigureMockMvc(addFilters = false)`. **Milestone 3:** remove that, then use `.with(jwt())` and
+   `.with(csrf())` for POST/PUT/DELETE (until CSRF is disabled for the stateless API)
 2. **Integration test** (`@SpringBootTest` + Testcontainers): create book → add copy → delete
 3. **More unit/repository tests:**
     - `BookServiceTest`: `retrieveBooks` normalization (blank → `null`, lowercase, `%...%`), duplicate ISBN → 409
