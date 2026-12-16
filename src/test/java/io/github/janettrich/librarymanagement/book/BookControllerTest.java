@@ -2,6 +2,7 @@ package io.github.janettrich.librarymanagement.book;
 
 import io.github.janettrich.librarymanagement.author.AuthorRequest;
 import io.github.janettrich.librarymanagement.author.AuthorResponse;
+import io.github.janettrich.librarymanagement.copy.CopyService;
 import io.github.janettrich.librarymanagement.exception.ConflictException;
 import io.github.janettrich.librarymanagement.exception.ObjectNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,9 @@ public class BookControllerTest {
 
     @MockitoBean
     private BookService bookService;
+
+    @MockitoBean
+    private CopyService copyService;
 
     private static final long ID = 1L;
 

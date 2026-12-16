@@ -29,11 +29,11 @@ Each requirement has an ID so you can reference it in commits, tests and issues 
 
 **Catalog (books and copies)**
 
-- [ ] FR-C1: Librarians can create, update and delete books (title, ISBN, authors, publisher, year, genre, description).
-- [ ] FR-C2: A book can have several physical copies, each with its own barcode and status (available, on loan,
+- [x] FR-C1: Librarians can create, update and delete books (title, ISBN, authors, publisher, year, genre, description).
+- [x] FR-C2: A book can have several physical copies, each with its own barcode and status (available, on loan,
   reserved, lost, damaged).
-- [ ] FR-C3: Anyone can search books by title, author, ISBN or genre, with paging and sorting.
-- [ ] FR-C4: The book detail view shows how many copies are available right now.
+- [x] FR-C3: Anyone can search books by title, author, ISBN or genre, with paging and sorting.
+- [x] FR-C4: The book detail view shows how many copies are available right now.
 - [ ] FR-C5 (optional): Fetch book data by ISBN from the Open Library API to prefill the form.
 
 **Members**
