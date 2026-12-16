@@ -3,21 +3,18 @@ package io.github.janettrich.librarymanagement.book;
 import io.github.janettrich.librarymanagement.author.Author;
 import io.github.janettrich.librarymanagement.author.AuthorRepository;
 import io.github.janettrich.librarymanagement.author.AuthorRequest;
-import io.github.janettrich.librarymanagement.copy.Copy;
-import io.github.janettrich.librarymanagement.copy.CopyCount;
-import io.github.janettrich.librarymanagement.copy.CopyRepository;
-import io.github.janettrich.librarymanagement.copy.CopyStatus;
+import io.github.janettrich.librarymanagement.copy.*;
+import io.github.janettrich.librarymanagement.exception.BadRequestException;
 import io.github.janettrich.librarymanagement.exception.ConflictException;
 import io.github.janettrich.librarymanagement.exception.ObjectNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -33,6 +30,20 @@ public class BookService {
     }
 
     /**
+     * Book fields clients may sort the search by.
+     */
+    private static final Set<String> SORTABLE_PROPERTIES = Set.of("title", "isbn", "publisher", "publishedYear", "genre");
+
+    private static void validateSort(Sort sort) {
+        for (Sort.Order order : sort) {
+            if (!SORTABLE_PROPERTIES.contains(order.getProperty())) {
+                throw new BadRequestException("Cannot sort by '%s'. Allowed: %s"
+                        .formatted(order.getProperty(), String.join(", ", new TreeSet<>(SORTABLE_PROPERTIES))));
+            }
+        }
+    }
+
+    /**
      * Retrieves all books (paged) with the given genre where the isbn/author/title matches the given query.
      *
      * @param query    (Sub-)String to check for in the books ISBN, author or title
@@ -42,6 +53,8 @@ public class BookService {
      */
     @Transactional(readOnly = true)
     public Page<BookResponse> retrieveBooks(String query, String genre, Pageable pageable) {
+        validateSort(pageable.getSort());
+
         query = StringUtils.hasText(query) ? "%" + query.toLowerCase() + "%" : null;
         genre = StringUtils.hasText(genre) ? genre.toLowerCase() : null;
 
@@ -129,15 +142,14 @@ public class BookService {
     }
 
     @Transactional
-    public BookResponse addCopy(long bookId) {
+    public CopyResponse addCopy(long bookId) {
         Book book = bookRepository.findBookWithAuthorsById(bookId)
                 .orElseThrow(() -> new ObjectNotFoundException("Could not find a book with given id " + bookId));
 
         String barcode = UUID.randomUUID().toString();
         Copy copy = new Copy(book, barcode);
-        copyRepository.save(copy);
+        Copy newCopy = copyRepository.save(copy);
 
-        int copyCount = copyRepository.findCopiesByBookIdAndStatus(bookId, CopyStatus.AVAILABLE).size();
-        return BookResponse.fromBook(book, copyCount);
+        return CopyResponse.fromCopy(newCopy);
     }
 }

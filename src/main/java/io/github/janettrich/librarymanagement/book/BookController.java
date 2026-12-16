@@ -54,8 +54,8 @@ public class BookController {
     }
 
     @PostMapping("/{bookId}/copies")
-    @ResponseStatus(HttpStatus.OK)
-    public BookResponse addCopy(@PathVariable long bookId) {
+    @ResponseStatus(HttpStatus.CREATED)
+    public CopyResponse addCopy(@PathVariable long bookId) {
         return bookService.addCopy(bookId);
     }
 

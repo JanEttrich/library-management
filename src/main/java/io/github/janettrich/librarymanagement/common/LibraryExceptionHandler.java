@@ -1,5 +1,6 @@
 package io.github.janettrich.librarymanagement.common;
 
+import io.github.janettrich.librarymanagement.exception.BadRequestException;
 import io.github.janettrich.librarymanagement.exception.ConflictException;
 import io.github.janettrich.librarymanagement.exception.ObjectNotFoundException;
 import org.jspecify.annotations.NonNull;
@@ -23,6 +24,11 @@ public class LibraryExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ObjectNotFoundException.class)
     public ProblemDetail handleObjectNotFound(ObjectNotFoundException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(BadRequestException.class)
+    public ProblemDetail handleBadRequest(BadRequestException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(ConflictException.class)

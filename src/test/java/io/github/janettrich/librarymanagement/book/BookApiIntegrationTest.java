@@ -71,8 +71,7 @@ public class BookApiIntegrationTest {
                 .andExpect(jsonPath("$.title").value("newTitle"));
 
         mvc.perform(post("/api/v1/books/{id}/copies", id).with(csrf()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.availableCopyCount").value(1));
+                .andExpect(status().isCreated());
 
         mvc.perform(delete("/api/v1/books/{id}", id).with(csrf()))
                 .andExpect(status().isNoContent());
@@ -99,8 +98,7 @@ public class BookApiIntegrationTest {
         long id = jsonMapper.readTree(bookJson).get("id").asLong();
 
         mvc.perform(post("/api/v1/books/{id}/copies", id).with(csrf()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.availableCopyCount").value(1));
+                .andExpect(status().isCreated());
 
         String copyListJson = mvc.perform(get("/api/v1/books/{id}/copies", id))
                 .andExpect(status().isOk())
