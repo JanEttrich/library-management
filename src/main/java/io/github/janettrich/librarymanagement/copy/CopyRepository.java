@@ -7,6 +7,8 @@ import java.util.List;
 
 public interface CopyRepository extends JpaRepository<Copy, Long> {
 
+    List<Copy> findCopiesByBookId(Long bookId);
+
     List<Copy> findCopiesByBookIdAndStatus(Long bookId, CopyStatus status);
 
     boolean existsByBookIdAndStatus(Long bookId, CopyStatus status);

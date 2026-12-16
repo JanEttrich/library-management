@@ -2,4 +2,4 @@ $kind: http-request
 url: http://localhost:8080/api/v1/books/6/copies
 method: POST
 settings: {}
-order: 7000
+order: 2000

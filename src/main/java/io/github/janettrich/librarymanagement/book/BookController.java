@@ -1,6 +1,8 @@
 package io.github.janettrich.librarymanagement.book;
 
 
+import io.github.janettrich.librarymanagement.copy.CopyResponse;
+import io.github.janettrich.librarymanagement.copy.CopyService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -8,13 +10,17 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/books")
 public class BookController {
     private final BookService bookService;
+    private final CopyService copyService;
 
-    public BookController(BookService bookService) {
+    public BookController(BookService bookService, CopyService copyService) {
         this.bookService = bookService;
+        this.copyService = copyService;
     }
 
     @GetMapping
@@ -51,5 +57,10 @@ public class BookController {
     @ResponseStatus(HttpStatus.OK)
     public BookResponse addCopy(@PathVariable long bookId) {
         return bookService.addCopy(bookId);
+    }
+
+    @GetMapping("/{bookId}/copies")
+    public List<CopyResponse> getCopies(@PathVariable long bookId) {
+        return copyService.retrieveCopies(bookId);
     }
 }

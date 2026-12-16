@@ -32,7 +32,7 @@ public class BookControllerTest {
     private MockMvc mvc;
 
     @Autowired
-    JsonMapper jsonMapper;
+    private JsonMapper jsonMapper;
 
     @MockitoBean
     private BookService bookService;
