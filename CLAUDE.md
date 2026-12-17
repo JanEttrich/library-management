@@ -66,8 +66,7 @@ Don't suggest alternatives to this stack unless I ask, or unless something in it
 
 Hold me to these in reviews:
 
-- **Package by feature**, not by layer: `book`, `user`, `loan`, `reservation`, `fine`, `notification`, `report`, plus
-  `common` and `config`.
+- **Package by feature**, not by layer
 - **Layers:** Controller → Service → Repository. Controllers stay thin; business rules live in services.
 - **DTOs are records.** Never return JPA entities from controllers.
 - **Constructor injection** only, no `@Autowired` on fields.
