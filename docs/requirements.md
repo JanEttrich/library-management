@@ -180,34 +180,54 @@ Loan has at most one Fine, created when it's returned late.
 
 A starting point, all under `/api/v1`. Adjust as you go.
 
-| Method | Path                                   | Who       | Purpose                                            |
-|--------|----------------------------------------|-----------|----------------------------------------------------|
-| POST   | /auth/register                         | Guest     | Register a member (FR-M1)                          |
-| POST   | /auth/login                            | Guest     | Get a JWT                                          |
-| GET    | /books?query=&genre=&page=&size=&sort= | Guest     | Search the catalog (FR-C3)                         |
-| GET    | /books/{id}                            | Guest     | Book details with available copies (FR-C4)         |
-| POST   | /books                                 | Librarian | Create a book (FR-C1)                              |
-| PUT    | /books/{id}                            | Librarian | Update a book                                      |
-| DELETE | /books/{id}                            | Librarian | Delete a book (BR-11)                              |
-| POST   | /books/{id}/copies                     | Librarian | Add a physical copy (FR-C2)                        |
-| PATCH  | /copies/{id}                           | Librarian | Change a copy's status (lost, damaged)             |
-| GET    | /members                               | Librarian | List and search members                            |
-| PATCH  | /members/{id}/status                   | Librarian | Suspend or reactivate (FR-M2)                      |
-| GET    | /members/me                            | Member    | Own profile (FR-M3)                                |
-| POST   | /loans                                 | Librarian | Check out: body has copyBarcode + memberId (FR-L1) |
-| POST   | /loans/{id}/return                     | Librarian | Check in (FR-L2)                                   |
-| POST   | /loans/{id}/renew                      | Member    | Renew (FR-L3)                                      |
-| GET    | /members/me/loans?status=              | Member    | Current loans and history (FR-L4)                  |
-| GET    | /loans/overdue                         | Librarian | Overdue list (FR-L5)                               |
-| POST   | /books/{id}/reservations               | Member    | Reserve a book (FR-R1)                             |
-| DELETE | /reservations/{id}                     | Member    | Cancel a reservation (FR-R4)                       |
-| GET    | /members/me/fines                      | Member    | Own fines (FR-F2)                                  |
-| POST   | /fines/{id}/pay, /fines/{id}/waive     | Librarian | Settle a fine (FR-F2)                              |
-| GET    | /reports/top-books?from=&to=           | Admin     | Most borrowed (FR-A1)                              |
-| GET    | /reports/summary                       | Admin     | Counts and fine totals (FR-A2, FR-A3)              |
+| Method | Path                                         | Who       | Purpose                                                    |
+|--------|----------------------------------------------|-----------|------------------------------------------------------------|
+| POST   | /auth/register                               | Guest     | Register a member (FR-M1)                                  |
+| POST   | /auth/login                                  | Guest     | Get a JWT: `{token, expiresIn}` (ADR 0003)                 |
+| GET    | /books?query=&genre=&page=&size=&sort=       | Guest     | Search the catalog (FR-C3)                                 |
+| GET    | /books/{id}                                  | Guest     | Book details with available copies (FR-C4)                 |
+| POST   | /books                                       | Librarian | Create a book (FR-C1)                                      |
+| PUT    | /books/{id}                                  | Librarian | Update a book (FR-C1)                                      |
+| DELETE | /books/{id}                                  | Librarian | Delete a book (BR-11)                                      |
+| POST   | /books/{id}/copies                           | Librarian | Add a physical copy (FR-C2)                                |
+| GET    | /books/{id}/copies                           | Librarian | A book's copies with barcode and status (FR-C2)            |
+| GET    | /copies/{id}                                 | Librarian | Copy details                                               |
+| PATCH  | /copies/{id}                                 | Librarian | Change a copy's status (lost, damaged)                     |
+| POST   | /members                                     | Librarian | Register a member at the desk (role table)                 |
+| GET    | /members?query=&status=&page=&size=          | Librarian | List and search members (FR-M2)                            |
+| GET    | /members/{id}                                | Librarian | View a member (FR-M2)                                      |
+| PUT    | /members/{id}                                | Librarian | Update a member (FR-M2)                                    |
+| PATCH  | /members/{id}/status                         | Librarian | Suspend or reactivate (FR-M2)                              |
+| PATCH  | /members/{id}/role                           | Admin     | Promote to librarian/admin or demote (staff accounts)      |
+| GET    | /members/me                                  | Member    | Own profile (FR-M3)                                        |
+| PATCH  | /members/me                                  | Member    | Edit own profile: name, email (FR-M3)                      |
+| POST   | /loans                                       | Librarian | Check out: body has copyBarcode + memberId (FR-L1)         |
+| POST   | /loans/{id}/return                           | Librarian | Check in (FR-L2)                                           |
+| POST   | /loans/{id}/renew                            | Member    | Renew own loan (FR-L3)                                     |
+| GET    | /members/me/loans?status=&page=&size=        | Member    | Current loans and history (FR-L4)                          |
+| GET    | /loans/overdue?page=&size=                   | Librarian | Overdue list (FR-L5)                                       |
+| POST   | /books/{id}/reservations                     | Member    | Reserve a book (FR-R1)                                     |
+| GET    | /members/me/reservations                     | Member    | Own reservations with queue position (FR-R1, FR-R4)        |
+| DELETE | /reservations/{id}                           | Member    | Cancel own reservation (FR-R4)                             |
+| GET    | /members/me/fines                            | Member    | Own fines (FR-F2)                                          |
+| GET    | /members/{id}/fines?status=                  | Librarian | A member's fines, to settle them (FR-F2)                   |
+| POST   | /fines/{id}/pay, /fines/{id}/waive           | Librarian | Settle a fine (FR-F2)                                      |
+| GET    | /reports/top-books?from=&to=                 | Admin     | Most borrowed (FR-A1)                                      |
+| GET    | /reports/summary                             | Admin     | Counts and fine totals (FR-A2, FR-A3)                      |
 
 Check-out, return and renew are modeled as actions (`POST …/return`) instead of PUTs on the loan. That's a common,
 pragmatic choice when an operation triggers business logic.
+
+Notes:
+
+- **Who:** higher roles include the lower ones (Admin > Librarian > Member), as in the role table in the Overview.
+- **`/members/me…`** endpoints act on the user from the token's `sub` (the user id, ADR 0003). Endpoints on a single
+  loan or reservation (`renew`, `DELETE /reservations/{id}`) must check that it belongs to the caller; otherwise
+  → 403 (or 404, to not reveal that it exists).
+- **Members and staff** share the `users` table. `/members` lists all users; filter by role if staff should be
+  hidden.
+- **Open:** `POST /loans/{id}/return` needs the loan id, but at the desk the librarian scans the copy. Consider
+  `POST /copies/{barcode}/return` or a body with `copyBarcode`, like check-out.
 
 ## Recommended technologies
 
@@ -220,7 +240,7 @@ the practice pays off directly.
 |----------------------|------------------------------------------------|-----------------------------------------------------------------------|
 | Language and runtime | Java 25                                        | Current LTS; records for DTOs, pattern matching, virtual threads      |
 | Framework            | Spring Boot 4.x                                | Latest major version, built on Spring Framework 7                     |
-| Build tool           | Gradle                                         | Personal preferencec                                                  |
+| Build tool           | Gradle                                         | Personal preference                                                   |
 | Web layer            | Spring Web MVC                                 | Classic, synchronous REST; easier to learn and debug than WebFlux     |
 | Persistence          | Spring Data JPA + Hibernate                    | Repositories, derived queries, `@Query`, paging, auditing             |
 | Database             | PostgreSQL (H2 only for quick experiments)     | The real thing; behaves differently from H2 in subtle ways            |
@@ -241,7 +261,7 @@ the practice pays off directly.
 
 **Dependencies to tick on start.spring.io:** Spring Web, Spring Data JPA, PostgreSQL Driver, Flyway Migration,
 Validation, Spring Security, OAuth2 Resource Server, Java Mail Sender, Spring Boot Actuator, Docker Compose Support,
-Testcontainers. Add MapStruct and springdoc-openapi to the `pom.xml` by hand.
+Testcontainers. Add MapStruct and springdoc-openapi to `build.gradle` by hand.
 
 **Optional frontend later:** Thymeleaf if you want to stay in Spring, or React/Angular against the REST API if you want
 full-stack practice.

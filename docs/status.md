@@ -2,11 +2,12 @@
 
 Overwrite this file before switching PCs. Keep it short.
 
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-17
 
 ## Current milestone
 
-3. Members and security (FR-M1 to FR-M3). Not started.
+3. Members and security (FR-M1 to FR-M3). In progress: registration, login and JWT are implemented; role rules,
+   member endpoints and tests are missing.
 Milestones 1 (project setup) and 2 (catalog CRUD, FR-C1 to FR-C4) are done.
 
 ## Done
@@ -19,8 +20,7 @@ Milestones 1 (project setup) and 2 (catalog CRUD, FR-C1 to FR-C4) are done.
 - `ddl-auto=validate`, `open-in-view=false`; `dev` profile with SQL logging via the shared run config in `.run/`
 - `V1__create_catalog_schema.sql`: `author`, `book`, `book_authors` (composite PK), `copy` (with `version` for BR-12),
   indexes on `copy.book_id` and `book_authors.author_id`
-- `config/HealthCheckFilterChain`: permits `/actuator/health`, everything else requires authentication (plain 403).
-  Placeholder until milestone 3.
+- `config/HealthCheckFilterChain`: placeholder filter chain, replaced by `config/SecurityConfig` in milestone 3
 - ADR [0001](adr/0001-identity-columns-for-primary-keys.md): identity columns for primary keys
 - ADR [0002](adr/0002-varchar-with-check-constraint-for-enums.md): `VARCHAR` + `CHECK` for enum columns
 
@@ -62,7 +62,7 @@ Milestones 1 (project setup) and 2 (catalog CRUD, FR-C1 to FR-C4) are done.
 - Errors: one `common/LibraryExceptionHandler` (`extends ResponseEntityExceptionHandler`), everything returns
   `ProblemDetail`. `ObjectNotFoundException` → 404, `ConflictException` → 409, `BadRequestException` → 400,
   optimistic lock → 409, validation → 400 with an `errors` property (`field → [messages]`)
-- `config/ApplicationNotSecurity`: disables security completely in the `dev` profile (temporary, until milestone 3)
+- `config/ApplicationNotSecurity`: disabled security in the `dev` profile (deleted in milestone 3)
 - Postman: `Library` collection committed (`postman/`, `.postman/resources.yaml`, Postman "Local View"), split into
   `Books` and `Copies`. Git is the source of truth; the cloud sync is a by-product. Never commit secrets in
   environments/globals
@@ -92,16 +92,72 @@ Milestones 1 (project setup) and 2 (catalog CRUD, FR-C1 to FR-C4) are done.
   (or move it to a shared base class / `@Sql` script once a second integration test class exists)
 - Sort whitelist lives in `BookService` (search rule), not on the entity
 
+**Milestone 3: Members and security** (in progress)
+
+- ADR [0003](adr/0003-stateless-jwt-authentication.md): self-issued HS256 JWTs, `sub` = user id, `roles` claim,
+  CSRF off, stateless, 1h lifetime
+- `V3__create_users.sql`: table `users` (`user` is reserved in PostgreSQL), `membership_number` (`varchar(20)`,
+  unique), `email` unique, `role` CHECK (`MEMBER`, `LIBRARIAN`, `ADMIN`), `status` CHECK (`ACTIVE`, `SUSPENDED`),
+  sequence `membership_number_seq`
+- Membership number: `MEM-%06d` from `membership_number_seq` (native `nextval` query in `UserRepository`), set in
+  the constructor, `@Column(updatable = false)`. Independent of the primary key; gaps are fine
+- Emails are normalized (`trim()` + `toLowerCase(Locale.ROOT)`) in `UserService.registerUser` and
+  `LibraryUserDetailsService`
+- Packages:
+    - `user`: `User`, `UserRole`, `UserStatus`, `UserRepository`, `UserService` (registration),
+      `UserController` (`/api/v1/members`, empty stubs), `UserRegisterRequest`, `UserResponse`
+    - `authentication`: `AuthController` (`/api/v1/auth`), `AuthService` (login), `TokenService`,
+      `LibraryUserDetailsService`, `LoginRequest`, `TokenResponse`. It is the only place outside `user` that uses
+      `UserRepository` and the `User` entity
+- Endpoints:
+    - `POST /api/v1/auth/register` (201): `UserRegisterRequest` (name, `@Email`, password `@Size(min = 8, max = 72)`),
+      creates an `ACTIVE` `MEMBER`, returns `UserResponse`. Duplicate email → 409
+    - `POST /api/v1/auth/login` (200): `LoginRequest` → `TokenResponse(token, expiresIn)`. Bad credentials or
+      suspended → 401 with the same message
+- `config/SecurityConfig`: filter chain (stateless, CSRF off, auth endpoints + health public, rest authenticated,
+  resource server with JWT), `PasswordEncoder` (delegating, BCrypt), `SecretKey` (≥ 32 bytes or startup fails),
+  `JwtEncoder`/`JwtDecoder` (HS256, issuer validator), `AuthenticationManager`, `JwtAuthenticationConverter`
+  (`roles` claim, prefix `""`)
+- `config/JwtProperties` (`library.security.jwt.*`, `@Validated`): `secret` per profile (dev and test keys
+  committed, prod via `LIBRARY_SECURITY_JWT_SECRET`), `expiration=1h` and `issuer=library-management` in
+  `application.properties`
+- `@SpringBootTest` tests run with `@ActiveProfiles("test")` (`src/test/resources/application-test.properties`)
+- Tests: `config/JwtRoundTripTest` (plain JUnit, no Spring context): round trip, other key, tampered payload,
+  expired, wrong issuer, key too short, invalid Base64. All 7 pass
+
 ## In progress
 
-Nothing.
+Milestone 3: role rules, member endpoints (FR-M2, FR-M3), tests for registration and login.
 
 ## Next step
 
-1. Start milestone 3 (FR-M1 to FR-M3): members, registration, login, JWT, roles. Then remove
-   `ApplicationNotSecurity` and `addFilters = false`, use `.with(jwt())` in web tests, and decide on CSRF for the
-   stateless API
-2. Write an ADR for the security setup (JWT issuing, roles, CSRF)
+1. **Role rules for existing endpoints.** At the moment every endpoint except auth and health only requires a token:
+    - `GET /books` and `GET /books/{id}` must be public (FR-C3, guests). Anonymous search gets 401 right now
+    - Book writes, `POST /books/{id}/copies`, `GET /books/{id}/copies` and `/copies/**` are Librarian only. Right now
+      any member can delete books
+    - Proposal: the filter chain only decides public vs. authenticated (`requestMatchers(HttpMethod.GET,
+      "/api/v1/books", "/api/v1/books/*").permitAll()`). Role checks go on controller methods with
+      `@PreAuthorize("hasRole('LIBRARIAN')")` and `@EnableMethodSecurity` on `SecurityConfig`
+2. **Role hierarchy.** Without one, an `ADMIN` can't create books and a `LIBRARIAN` can't call member endpoints.
+   Proposal: a `RoleHierarchy` bean `ADMIN > LIBRARIAN > MEMBER` (picked up by `@EnableMethodSecurity`). Add it to
+   ADR 0003's follow-up or a new ADR once decided
+3. **First librarian / admin.** Registration always creates a `MEMBER`, so librarian endpoints can't be tried in
+   `dev`. Proposal: a dev seed migration in `db/dev-data` with an admin and a librarian (BCrypt hash, `{bcrypt}`
+   prefix). Integration tests insert their users in the test setup. Later: admins promote users
+   (`PATCH /members/{id}/role`, see the API sketch)
+4. **Fix the tests for security** (needs Docker running):
+    - `BookControllerTest`: remove `@AutoConfigureMockMvc(addFilters = false)`, use `.with(jwt().authorities(...))`
+      and add 401/403 cases
+    - `BookApiIntegrationTest`: replace `@WithMockUser` with a real token from `/auth/login` (or `jwt()`), add a
+      `users` truncate
+5. **Tests for milestone 3:**
+    - `UserServiceTest` (Mockito): membership number format, password is hashed, email normalized, duplicate email →
+      409, new user is `ACTIVE`/`MEMBER`
+    - Auth integration test (Testcontainers): register → login → protected endpoint 200; `sub` equals the user id;
+      wrong password, unknown email and suspended member → 401 with the same message; no token or token signed with
+      another key → 401; mixed-case email at login works
+    - An integration test that persists every `UserRole` and `UserStatus` value (ADR 0002)
+6. FR-M2 and FR-M3 endpoints (see the API sketch in `requirements.md`)
 
 ## Open points from review
 
@@ -120,8 +176,21 @@ Nothing.
 
 **Milestone 3:**
 
-- **Catalog endpoints vs. security:** FR-C3 says guests can search; outside `dev` everything except health returns 403
-- The spec's `USER` table can't be named `user` (reserved word). Use `users` or `app_user`?
+- **Bug: `UserRole.GUEST` vs. V3.** The enum still has `GUEST`, but the CHECK constraint no longer allows it. Hibernate
+  doesn't validate CHECK constraints, so this only fails at insert time. Remove `GUEST` from the enum (guests are
+  unauthenticated, never stored)
+- **Registration race:** two concurrent registrations with the same email both pass `existsByEmail`; the unique
+  constraint fails → `DataIntegrityViolationException` → 500. Same fix as the ISBN race (map to 409)
+- **`InternalAuthenticationServiceException`** (e.g. database down during login) isn't handled by the advice and
+  ends up as a 401 without a body. Map it to 500
+- **`UserController` stubs** return `void`; `/members` needs paging (NFR API design)
+- **FR-M2 status changes:** prefer domain methods (`suspend()`, `reactivate()`) over `setStatus(...)`
+- **Duplicate-email message** contains the email; fine (it's the caller's own input), but keep it out of logs
+- `User` has `@Column(unique = true)` on `email` only; it has no effect with `ddl-auto=validate`. Remove it or add it
+  to `membershipNumber` too
+- Optional: a unique index on `lower(email)` as a database-level safety net for the normalization
+- Optional: dedicated message for suspended members who enter the correct password (move the disabled check to
+  `DaoAuthenticationProvider.setPostAuthenticationChecks`)
 
 **Milestone 4:**
 
@@ -138,7 +207,7 @@ Nothing.
 
 - **`updateBook`** builds a new `Book` and saves it with `setId`; load the managed entity and change it instead.
   Required before adding `@Version` to `Book`
-- **Versioning for all mutable entities:** `@Version` on `Book` (needs migration V3) and later entities; optionally
+- **Versioning for all mutable entities:** `@Version` on `Book` (needs a new migration) and later entities; optionally
   `ETag`/`If-Match` against lost updates between requests. Write an ADR
 - **Available copy count** for a single book still loads all copies (`findCopiesByBookIdAndStatus(...).size()`,
   2× in `BookService`); use a `countBy…` query like search does
