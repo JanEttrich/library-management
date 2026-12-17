@@ -57,7 +57,7 @@ I work on two PCs; the repo is the only thing that syncs between them.
 - MapStruct for entity ↔ DTO mapping
 - springdoc-openapi (Swagger UI)
 - Spring Mail + Mailpit, `@Scheduled`
-- JUnit, Mockito, AssertJ, MockMvc, Testcontainers, JaCoCo
+- JUnit, Mockito, MockMvc, Testcontainers, JaCoCo
 - Docker Compose with `spring-boot-docker-compose`
 
 Don't suggest alternatives to this stack unless I ask, or unless something in it is genuinely wrong for the problem.
@@ -66,7 +66,7 @@ Don't suggest alternatives to this stack unless I ask, or unless something in it
 
 Hold me to these in reviews:
 
-- **Package by feature**, not by layer: `book`, `member`, `loan`, `reservation`, `fine`, `notification`, `report`, plus
+- **Package by feature**, not by layer: `book`, `user`, `loan`, `reservation`, `fine`, `notification`, `report`, plus
   `common` and `config`.
 - **Layers:** Controller → Service → Repository. Controllers stay thin; business rules live in services.
 - **DTOs are records.** Never return JPA entities from controllers.
