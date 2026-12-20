@@ -20,7 +20,7 @@ as optional extensions.
 |-----------------------|-----------------------------------------------------------------------------------------|
 | Guest (not logged in) | Search and browse the catalog                                                           |
 | Member                | Everything a guest can, plus view their own loans and fines, reserve books, renew loans |
-| Librarian             | Manage books and copies, register members, check books out and in, waive fines          |
+| Librarian             | Manage books and copies, manage members, check books out and in, waive fines            |
 | Admin                 | Everything a librarian can, plus manage staff accounts and view reports                 |
 
 ## Functional requirements
@@ -78,20 +78,20 @@ Each requirement has an ID so you can reference it in commits, tests and issues 
 These rules are where the real logic lives. Put each one in the service layer, make the values configurable in
 `application.properties` (`@ConfigurationProperties`), and give each one a unit test.
 
-| ID    | Rule                                                                                    | Default value |
-|-------|-----------------------------------------------------------------------------------------|---------------|
-| BR-1  | Loan period                                                                             | 21 days       |
-| BR-2  | Maximum books on loan per member at once                                                | 5             |
-| BR-3  | Maximum renewals per loan                                                               | 2             |
-| BR-4  | A loan can't be renewed if another member has reserved the book                         | —             |
-| BR-5  | Overdue fine per day                                                                    | €0.25         |
-| BR-6  | Maximum fine per loan                                                                   | €10.00        |
-| BR-7  | Members with open fines above a limit can't borrow or renew                             | €5.00         |
-| BR-8  | Suspended members can't borrow, renew or reserve                                        | —             |
-| BR-9  | A held reservation expires if not picked up in time; the copy goes to the next in queue | 3 days        |
-| BR-10 | A member can't reserve a book they currently have on loan                               | —             |
-| BR-11 | A book with copies on loan can't be deleted                                             | —             |
-| BR-12 | Two checkouts of the same copy at the same time must not both succeed                   | —             |
+| Done | ID    | Rule                                                                                    | Default value |
+|------|-------|-----------------------------------------------------------------------------------------|---------------|
+| [ ]  | BR-1  | Loan period                                                                             | 21 days       |
+| [ ]  | BR-2  | Maximum books on loan per member at once                                                | 5             |
+| [ ]  | BR-3  | Maximum renewals per loan                                                               | 2             |
+| [ ]  | BR-4  | A loan can't be renewed if another member has reserved the book                         | —             |
+| [ ]  | BR-5  | Overdue fine per day                                                                    | €0.25         |
+| [ ]  | BR-6  | Maximum fine per loan                                                                   | €10.00        |
+| [ ]  | BR-7  | Members with open fines above a limit can't borrow or renew                             | €5.00         |
+| [ ]  | BR-8  | Suspended members can't borrow, renew or reserve                                        | —             |
+| [ ]  | BR-9  | A held reservation expires if not picked up in time; the copy goes to the next in queue | 3 days        |
+| [ ]  | BR-10 | A member can't reserve a book they currently have on loan                               | —             |
+| [x]  | BR-11 | A book with copies on loan can't be deleted                                             | —             |
+| [ ]  | BR-12 | Two checkouts of the same copy at the same time must not both succeed                   | —             |
 
 BR-12 is the interesting one: test it with two concurrent requests and solve it with `@Transactional` plus optimistic
 locking (`@Version` on the copy).
@@ -180,40 +180,39 @@ Loan has at most one Fine, created when it's returned late.
 
 A starting point, all under `/api/v1`. Adjust as you go.
 
-| Method | Path                                         | Who       | Purpose                                                    |
-|--------|----------------------------------------------|-----------|------------------------------------------------------------|
-| POST   | /auth/register                               | Guest     | Register a member (FR-M1)                                  |
-| POST   | /auth/login                                  | Guest     | Get a JWT: `{token, expiresIn}` (ADR 0003)                 |
-| GET    | /books?query=&genre=&page=&size=&sort=       | Guest     | Search the catalog (FR-C3)                                 |
-| GET    | /books/{id}                                  | Guest     | Book details with available copies (FR-C4)                 |
-| POST   | /books                                       | Librarian | Create a book (FR-C1)                                      |
-| PUT    | /books/{id}                                  | Librarian | Update a book (FR-C1)                                      |
-| DELETE | /books/{id}                                  | Librarian | Delete a book (BR-11)                                      |
-| POST   | /books/{id}/copies                           | Librarian | Add a physical copy (FR-C2)                                |
-| GET    | /books/{id}/copies                           | Librarian | A book's copies with barcode and status (FR-C2)            |
-| GET    | /copies/{id}                                 | Librarian | Copy details                                               |
-| PATCH  | /copies/{id}                                 | Librarian | Change a copy's status (lost, damaged)                     |
-| POST   | /members                                     | Librarian | Register a member at the desk (role table)                 |
-| GET    | /members?query=&status=&page=&size=          | Librarian | List and search members (FR-M2)                            |
-| GET    | /members/{id}                                | Librarian | View a member (FR-M2)                                      |
-| PUT    | /members/{id}                                | Librarian | Update a member (FR-M2)                                    |
-| PATCH  | /members/{id}/status                         | Librarian | Suspend or reactivate (FR-M2)                              |
-| PATCH  | /members/{id}/role                           | Admin     | Promote to librarian/admin or demote (staff accounts)      |
-| GET    | /members/me                                  | Member    | Own profile (FR-M3)                                        |
-| PATCH  | /members/me                                  | Member    | Edit own profile: name, email (FR-M3)                      |
-| POST   | /loans                                       | Librarian | Check out: body has copyBarcode + memberId (FR-L1)         |
-| POST   | /loans/{id}/return                           | Librarian | Check in (FR-L2)                                           |
-| POST   | /loans/{id}/renew                            | Member    | Renew own loan (FR-L3)                                     |
-| GET    | /members/me/loans?status=&page=&size=        | Member    | Current loans and history (FR-L4)                          |
-| GET    | /loans/overdue?page=&size=                   | Librarian | Overdue list (FR-L5)                                       |
-| POST   | /books/{id}/reservations                     | Member    | Reserve a book (FR-R1)                                     |
-| GET    | /members/me/reservations                     | Member    | Own reservations with queue position (FR-R1, FR-R4)        |
-| DELETE | /reservations/{id}                           | Member    | Cancel own reservation (FR-R4)                             |
-| GET    | /members/me/fines                            | Member    | Own fines (FR-F2)                                          |
-| GET    | /members/{id}/fines?status=                  | Librarian | A member's fines, to settle them (FR-F2)                   |
-| POST   | /fines/{id}/pay, /fines/{id}/waive           | Librarian | Settle a fine (FR-F2)                                      |
-| GET    | /reports/top-books?from=&to=                 | Admin     | Most borrowed (FR-A1)                                      |
-| GET    | /reports/summary                             | Admin     | Counts and fine totals (FR-A2, FR-A3)                      |
+| Done | Method | Path                                         | Who       | Purpose                                                    |
+|------|--------|----------------------------------------------|-----------|------------------------------------------------------------|
+| [x]  | POST   | /auth/register                               | Guest     | Register a member (FR-M1)                                  |
+| [x]  | POST   | /auth/login                                  | Guest     | Get a JWT: `{token, expiresIn}` (ADR 0003)                 |
+| [x]  | GET    | /books?query=&genre=&page=&size=&sort=       | Guest     | Search the catalog (FR-C3)                                 |
+| [x]  | GET    | /books/{id}                                  | Guest     | Book details with available copies (FR-C4)                 |
+| [x]  | POST   | /books                                       | Librarian | Create a book (FR-C1)                                      |
+| [x]  | PUT    | /books/{id}                                  | Librarian | Update a book (FR-C1)                                      |
+| [x]  | DELETE | /books/{id}                                  | Librarian | Delete a book (BR-11)                                      |
+| [x]  | POST   | /books/{id}/copies                           | Librarian | Add a physical copy (FR-C2)                                |
+| [x]  | GET    | /books/{id}/copies                           | Librarian | A book's copies with barcode and status (FR-C2)            |
+| [x]  | GET    | /copies/{id}                                 | Librarian | Copy details                                               |
+| [x]  | PATCH  | /copies/{id}                                 | Librarian | Change a copy's status (lost, damaged)                     |
+| [ ]  | GET    | /members?query=&status=&page=&size=          | Librarian | List and search members (FR-M2)                            |
+| [ ]  | GET    | /members/{id}                                | Librarian | View a member (FR-M2)                                      |
+| [ ]  | PUT    | /members/{id}                                | Librarian | Update a member (FR-M2)                                    |
+| [ ]  | PATCH  | /members/{id}/status                         | Librarian | Suspend or reactivate (FR-M2)                              |
+| [ ]  | PATCH  | /members/{id}/role                           | Admin     | Promote to librarian/admin or demote (staff accounts)      |
+| [ ]  | GET    | /members/me                                  | Member    | Own profile (FR-M3)                                        |
+| [ ]  | PATCH  | /members/me                                  | Member    | Edit own profile: name, email (FR-M3)                      |
+| [ ]  | POST   | /loans                                       | Librarian | Check out: body has copyBarcode + memberId (FR-L1)         |
+| [ ]  | POST   | /loans/{id}/return                           | Librarian | Check in (FR-L2)                                           |
+| [ ]  | POST   | /loans/{id}/renew                            | Member    | Renew own loan (FR-L3)                                     |
+| [ ]  | GET    | /members/me/loans?status=&page=&size=        | Member    | Current loans and history (FR-L4)                          |
+| [ ]  | GET    | /loans/overdue?page=&size=                   | Librarian | Overdue list (FR-L5)                                       |
+| [ ]  | POST   | /books/{id}/reservations                     | Member    | Reserve a book (FR-R1)                                     |
+| [ ]  | GET    | /members/me/reservations                     | Member    | Own reservations with queue position (FR-R1, FR-R4)        |
+| [ ]  | DELETE | /reservations/{id}                           | Member    | Cancel own reservation (FR-R4)                             |
+| [ ]  | GET    | /members/me/fines                            | Member    | Own fines (FR-F2)                                          |
+| [ ]  | GET    | /members/{id}/fines?status=                  | Librarian | A member's fines, to settle them (FR-F2)                   |
+| [ ]  | POST   | /fines/{id}/pay, /fines/{id}/waive           | Librarian | Settle a fine (FR-F2)                                      |
+| [ ]  | GET    | /reports/top-books?from=&to=                 | Admin     | Most borrowed (FR-A1)                                      |
+| [ ]  | GET    | /reports/summary                             | Admin     | Counts and fine totals (FR-A2, FR-A3)                      |
 
 Check-out, return and renew are modeled as actions (`POST …/return`) instead of PUTs on the loan. That's a common,
 pragmatic choice when an operation triggers business logic.
