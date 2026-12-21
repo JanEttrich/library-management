@@ -39,7 +39,7 @@ public class LibraryUserDetailsService implements UserDetailsService {
                 .withUsername(String.valueOf(user.getId()))
                 .password(user.getPasswordHash())
                 .disabled(UserStatus.SUSPENDED.equals(user.getStatus()))
-                .roles(user.getRole().name())
+                .roles(user.getRole().name()) // Appends "ROLE_" to user roles
                 .build();
     }
 }

@@ -1,5 +1,7 @@
 $kind: http-request
 url: http://localhost:8080/actuator/health
 method: GET
+auth:
+  type: noauth
 settings: {}
 order: 2000

@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -38,28 +39,33 @@ public class BookController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('LIBRARIAN')")
     public BookResponse createBook(@RequestBody @Valid BookRequest bookRequest) {
         return bookService.createBook(bookRequest);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('LIBRARIAN')")
     public BookResponse updateBook(@PathVariable long id, @RequestBody @Valid BookRequest bookRequest) {
         return bookService.updateBook(id, bookRequest);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('LIBRARIAN')")
     public void deleteBook(@PathVariable long id) {
         bookService.deleteBook(id);
     }
 
     @PostMapping("/{bookId}/copies")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('LIBRARIAN')")
     public CopyResponse addCopy(@PathVariable long bookId) {
         return bookService.addCopy(bookId);
     }
 
     @GetMapping("/{bookId}/copies")
+    @PreAuthorize("hasRole('LIBRARIAN')")
     public List<CopyResponse> getCopies(@PathVariable long bookId) {
         return copyService.retrieveCopies(bookId);
     }

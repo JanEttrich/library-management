@@ -1,0 +1,19 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/auth/login
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"email\": \"librarian@library.test\",\r
+
+    \    \"password\": \"librarian\"\r
+
+    }"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: pm.collectionVariables.set("jwt", pm.response.json().token);
+    language: text/javascript
+order: 1301
