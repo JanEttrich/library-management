@@ -41,7 +41,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemDetailAccessDeniedHandler handler, ProblemDetailAuthenticationEntryPoint authenticationEntryPoint) {
         return http
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
@@ -50,7 +50,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/books", "/api/v1/books/{id}").permitAll()
                         .requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(o -> o.jwt(withDefaults()))
+                .oauth2ResourceServer(o -> o
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .jwt(withDefaults()))
+                .exceptionHandling(e -> e.accessDeniedHandler(handler))
                 .build();
     }
 
