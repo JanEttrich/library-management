@@ -2,12 +2,12 @@
 
 Overwrite this file before switching PCs. Keep it short.
 
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-22
 
 ## Current milestone
 
-3. Members and security (FR-M1 to FR-M3). In progress: registration, login and JWT are implemented; role rules,
-   member endpoints and tests are missing.
+3. Members and security (FR-M1 to FR-M3). In progress: registration, login, JWT and role rules are done (FR-M1); member
+   endpoints (FR-M2, FR-M3) and tests for registration and login are missing.
 Milestones 1 (project setup) and 2 (catalog CRUD, FR-C1 to FR-C4) are done.
 
 ## Done
@@ -72,14 +72,15 @@ Milestones 1 (project setup) and 2 (catalog CRUD, FR-C1 to FR-C4) are done.
     - `BookRepositoryTest` (`@DataJpaTest` + Testcontainers, 12 tests): all filter combinations, case-insensitivity,
       author/co-author/ISBN match, AND of query and genre, book without authors, no match, paging. `setUp()` ends with
       `flush()` + `clear()` so tests read real rows
-    - `BookControllerTest` (`@WebMvcTest` + MockMvc, `BookService` and `CopyService` mocked): 404/409/400 as
-      `ProblemDetail`, 201 with body, 204 with `verify`. Security filters off via
-      `@AutoConfigureMockMvc(addFilters = false)`. Every service the controller injects must be a `@MockitoBean`
-    - `BookApiIntegrationTest` (`@SpringBootTest` + Testcontainers + MockMvc, `@WithMockUser`, `csrf()`): book
-      lifecycle (create → update → get → add copy → delete → 404) and BR-11 end to end. No test transaction: data is
-      really committed; `@AfterEach` runs `TRUNCATE TABLE book, author RESTART IDENTITY CASCADE`
+    - `BookControllerTest` (`@WebMvcTest` + MockMvc, 12 tests, `BookService` and `CopyService` mocked): 404/409/400 as
+      `ProblemDetail`, 201 with body, 204 with `verify`. Runs with the real filter chain (`@Import` of `SecurityConfig`
+      and both problem handlers) and `.with(jwt().authorities(...))`; security cases: see milestone 3. Every service the
+      controller injects must be a `@MockitoBean`
+    - `BookApiIntegrationTest` (`@SpringBootTest` + Testcontainers + MockMvc): book lifecycle (create → update → get →
+      add copy → delete → 404) and BR-11 end to end. `@BeforeEach` inserts a librarian and gets a real token from
+      `/auth/login`. No test transaction: data is really committed; `@AfterEach` runs
+      `TRUNCATE TABLE book, author, users RESTART IDENTITY CASCADE`
     - `TestcontainersConfiguration` is `public` (needed by tests in other packages)
-    - `./gradlew test` on 2026-12-16: all 23 tests pass
 
 **Decisions (no ADR needed)**
 
@@ -114,50 +115,53 @@ Milestones 1 (project setup) and 2 (catalog CRUD, FR-C1 to FR-C4) are done.
       creates an `ACTIVE` `MEMBER`, returns `UserResponse`. Duplicate email → 409
     - `POST /api/v1/auth/login` (200): `LoginRequest` → `TokenResponse(token, expiresIn)`. Bad credentials or
       suspended → 401 with the same message
-- `config/SecurityConfig`: filter chain (stateless, CSRF off, auth endpoints + health public, rest authenticated,
-  resource server with JWT), `PasswordEncoder` (delegating, BCrypt), `SecretKey` (≥ 32 bytes or startup fails),
+- `config/SecurityConfig`: filter chain (stateless, CSRF off, rest authenticated, resource server with JWT),
+  `PasswordEncoder` (delegating, BCrypt), `SecretKey` (≥ 32 bytes or startup fails),
   `JwtEncoder`/`JwtDecoder` (HS256, issuer validator), `AuthenticationManager`, `JwtAuthenticationConverter`
   (`roles` claim, prefix `""`)
+- Role rules: the filter chain only decides public vs. authenticated; role checks are `@PreAuthorize` on controller
+  methods (`@EnableMethodSecurity`)
+    - Public: `POST /auth/login`, `POST /auth/register`, `GET /books`, `GET /books/{id}` (FR-C3), health
+    - Librarian: book writes, `GET`/`POST /books/{id}/copies`, `/copies/**`
+    - An invalid or expired token gets 401 even on public endpoints (the bearer token filter runs first)
+- `RoleHierarchy` bean: `ADMIN > LIBRARIAN > MEMBER`
+- 401 and 403 from the security layer are `ProblemDetail` too: `config/ProblemDetailAuthenticationEntryPoint` (missing vs.
+  invalid token, `WWW-Authenticate` header) and `config/ProblemDetailAccessDeniedHandler`
+- Dev users: `db/dev-data/R__dev_users.sql` (`dev` profile only), `admin@`, `librarian@` and `member@library.test`;
+  passwords are in the SQL comments. Postman has an `Auth` folder with a login request for each
 - `config/JwtProperties` (`library.security.jwt.*`, `@Validated`): `secret` per profile (dev and test keys
   committed, prod via `LIBRARY_SECURITY_JWT_SECRET`), `expiration=1h` and `issuer=library-management` in
   `application.properties`
 - `@SpringBootTest` tests run with `@ActiveProfiles("test")` (`src/test/resources/application-test.properties`)
+- Security tests in `BookControllerTest`: public read without token, 401 (no, invalid, expired token), 403 as member,
+  admin can delete a book (role hierarchy)
 - Tests: `config/JwtRoundTripTest` (plain JUnit, no Spring context): round trip, other key, tampered payload,
   expired, wrong issuer, key too short, invalid Base64. All 7 pass
 
+**CI**
+
+- `.github/workflows/ci.yml`: `./gradlew build` on every push (Temurin 25, Testcontainers uses the runner's Docker). The
+  HTML test report is uploaded when a run fails
+- `gradlew` is executable in Git (mode 100755), needed on Linux
+- 2026-12-22: all 37 tests pass locally and on GitHub
+
 ## In progress
 
-Milestone 3: role rules, member endpoints (FR-M2, FR-M3), tests for registration and login.
+Milestone 3: member endpoints (FR-M2, FR-M3), tests for registration and login.
 
 ## Next step
 
-1. **Role rules for existing endpoints.** At the moment every endpoint except auth and health only requires a token:
-    - `GET /books` and `GET /books/{id}` must be public (FR-C3, guests). Anonymous search gets 401 right now
-    - Book writes, `POST /books/{id}/copies`, `GET /books/{id}/copies` and `/copies/**` are Librarian only. Right now
-      any member can delete books
-    - Proposal: the filter chain only decides public vs. authenticated (`requestMatchers(HttpMethod.GET,
-      "/api/v1/books", "/api/v1/books/*").permitAll()`). Role checks go on controller methods with
-      `@PreAuthorize("hasRole('LIBRARIAN')")` and `@EnableMethodSecurity` on `SecurityConfig`
-2. **Role hierarchy.** Without one, an `ADMIN` can't create books and a `LIBRARIAN` can't call member endpoints.
-   Proposal: a `RoleHierarchy` bean `ADMIN > LIBRARIAN > MEMBER` (picked up by `@EnableMethodSecurity`). Add it to
-   ADR 0003's follow-up or a new ADR once decided
-3. **First librarian / admin.** Registration always creates a `MEMBER`, so librarian endpoints can't be tried in
-   `dev`. Proposal: a dev seed migration in `db/dev-data` with an admin and a librarian (BCrypt hash, `{bcrypt}`
-   prefix). Integration tests insert their users in the test setup. Later: admins promote users
-   (`PATCH /members/{id}/role`, see the API sketch)
-4. **Fix the tests for security** (needs Docker running):
-    - `BookControllerTest`: remove `@AutoConfigureMockMvc(addFilters = false)`, use `.with(jwt().authorities(...))`
-      and add 401/403 cases
-    - `BookApiIntegrationTest`: replace `@WithMockUser` with a real token from `/auth/login` (or `jwt()`), add a
-      `users` truncate
-5. **Tests for milestone 3:**
+1. **Tests for registration and login:**
     - `UserServiceTest` (Mockito): membership number format, password is hashed, email normalized, duplicate email →
       409, new user is `ACTIVE`/`MEMBER`
-    - Auth integration test (Testcontainers): register → login → protected endpoint 200; `sub` equals the user id;
-      wrong password, unknown email and suspended member → 401 with the same message; no token or token signed with
-      another key → 401; mixed-case email at login works
+    - Auth integration test (Testcontainers): register → login → protected endpoint; `sub` equals the user id; wrong
+      password, unknown email and suspended member → 401 with the same message; mixed-case email at login works
     - An integration test that persists every `UserRole` and `UserStatus` value (ADR 0002)
-6. FR-M2 and FR-M3 endpoints (see the API sketch in `requirements.md`)
+2. **FR-M2 and FR-M3 endpoints** (see the API sketch in `requirements.md`). `UserController` only has empty stubs without
+   `@PreAuthorize`, so any logged-in user can call them: add the role checks together with the implementation.
+   `PATCH /members/{id}/role` is Admin only
+3. **ADR for role checks and role hierarchy.** ADR 0003 leaves both open. Also record that catalog reads are public,
+   since ADR 0003 lists only auth and health
 
 ## Open points from review
 
@@ -176,18 +180,14 @@ Milestone 3: role rules, member endpoints (FR-M2, FR-M3), tests for registration
 
 **Milestone 3:**
 
-- **Bug: `UserRole.GUEST` vs. V3.** The enum still has `GUEST`, but the CHECK constraint no longer allows it. Hibernate
-  doesn't validate CHECK constraints, so this only fails at insert time. Remove `GUEST` from the enum (guests are
-  unauthenticated, never stored)
 - **Registration race:** two concurrent registrations with the same email both pass `existsByEmail`; the unique
   constraint fails → `DataIntegrityViolationException` → 500. Same fix as the ISBN race (map to 409)
 - **`InternalAuthenticationServiceException`** (e.g. database down during login) isn't handled by the advice and
-  ends up as a 401 without a body. Map it to 500
+  ends up as a 401. Map it to 500
+- **403 responses have no `instance`**, the 401 ones do (`ProblemDetailAccessDeniedHandler`); align them
 - **`UserController` stubs** return `void`; `/members` needs paging (NFR API design)
 - **FR-M2 status changes:** prefer domain methods (`suspend()`, `reactivate()`) over `setStatus(...)`
 - **Duplicate-email message** contains the email; fine (it's the caller's own input), but keep it out of logs
-- `User` has `@Column(unique = true)` on `email` only; it has no effect with `ddl-auto=validate`. Remove it or add it
-  to `membershipNumber` too
 - Optional: a unique index on `lower(email)` as a database-level safety net for the normalization
 - Optional: dedicated message for suspended members who enter the correct password (move the disabled check to
   `DaoAuthenticationProvider.setPostAuthenticationChecks`)
